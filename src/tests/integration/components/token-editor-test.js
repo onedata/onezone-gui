@@ -1979,13 +1979,52 @@ describe('Integration | Component | token-editor', function () {
     }
   );
 
+  it('shows a token preview and allows revealing and hiding the full token',
+    async function () {
+      const tokenString = '0123456789hiddenABCDEFGHIJ';
+      this.set('token', {
+        name: 'token1',
+        token: tokenString,
+        typeName: 'access',
+      });
+      await render(hbs `<TokenEditor @mode="view" @token={{token}} />`);
+
+      const expectedSecret = '0123456789...ABCDEFGHIJ';
+      const expectedRevealed = tokenString;
+
+      const field = getFieldElement('tokenString');
+      expect(field.querySelector('input').value, 'initial')
+        .to.equal(expectedSecret);
+
+      // secret input should be not selectable
+      const preview = field.querySelector('input.clipboard-input');
+      expect(preview.tabIndex).to.equal(-1);
+      expect(getComputedStyle(preview).pointerEvents).to.equal('none');
+      expect(getComputedStyle(preview).userSelect).to.equal('none');
+
+      const copySource = field.querySelector('.hidden-clipboard-source');
+      expect(copySource.value, 'copy source').to.equal(tokenString);
+      expect(copySource.tabIndex).to.equal(-1);
+
+      await click(field.querySelector('.show-hide-secret-icon'));
+      expect(field.querySelector('textarea').value, 'revealed textarea')
+        .to.equal(expectedRevealed);
+      expect(field.querySelector('textarea').tabIndex).to.equal(0);
+      expect(getComputedStyle(field.querySelector('textarea')).userSelect).to.not.equal('none');
+
+      await click(field.querySelector('.show-hide-secret-icon'));
+      expect(field.querySelector('input').value, 'hidden again')
+        .to.equal(expectedSecret);
+    }
+  );
+
   it('shows passed token data in view mode (access token, all caveats)',
     async function () {
       const now = new Date();
       const token = {
         name: 'token1',
         revoked: true,
-        token: 'abc',
+        token: 'MDAxZmxvY2F0aW9uIG9uZXpvbmUKMDAyM2lkZW50aWZpZXIgdG9rZW4KMDAyZnNpZ25hdHVyZSAxMjM0NTY3ODkwCg',
         typeName: 'access',
         caveats: [{
           type: 'time',
@@ -2057,7 +2096,7 @@ describe('Integration | Component | token-editor', function () {
       expect(getFieldElement('revoked').querySelector('.one-way-toggle'))
         .to.have.class('checked');
       expect(getFieldElement('tokenString').querySelector('input').value)
-        .to.contain('••••••');
+        .to.equal('MDAxZmxvY2...NTY3ODkwCg');
       expect(getFieldElement('type')).to.contain.text('Access');
       expect(getFieldElement('expire'))
         .to.contain.text(moment(now).format('YYYY/MM/DD H:mm'));
